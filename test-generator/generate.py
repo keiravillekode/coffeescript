@@ -68,14 +68,22 @@ def find_canonical_data(slug, override):
     )
 
 
-def flatten_cases(cases):
-    """Flatten the (possibly nested) canonical case tree into a uuid -> case map."""
+def flatten_cases(cases, group=None, top_level=True):
+    """Flatten the canonical case tree into a uuid -> case map.
+
+    Each leaf case gets a ``_group`` key holding the description of the
+    outermost group it belongs to (``None`` if it sits at the root), so that
+    grouped exercises can emit one nested ``describe`` block per group.
+    """
     flat = {}
     for case in cases:
         if "cases" in case:
-            flat.update(flatten_cases(case["cases"]))
+            # The outermost group defines the grouping; deeper nesting keeps it.
+            child_group = case["description"] if top_level else group
+            flat.update(flatten_cases(case["cases"], child_group, top_level=False))
         else:
-            flat[case["uuid"]] = case
+            leaf = dict(case, _group=group)
+            flat[leaf["uuid"]] = leaf
     return flat
 
 
@@ -114,32 +122,63 @@ def load_renderer(slug):
         raise
 
 
+def group_cases(cases):
+    """Bucket cases by their ``_group``, preserving first-seen group order."""
+    groups = {}
+    for case in cases:
+        groups.setdefault(case.get("_group"), []).append(case)
+    return groups
+
+
 def render_spec(name, slug, cases, renderer):
     """Assemble the full ``*.spec.coffee`` file as a string."""
     from coffee import coffee_string
+
+    # A renderer may override test names via an optional `describe(case)` hook;
+    # otherwise the canonical description is used verbatim.
+    describe_case = getattr(renderer, "describe", lambda case: case["description"])
+    grouped = getattr(renderer, "GROUPED", False)
 
     lines = [
         f"{renderer.FUNCTION_NAME} = require './{slug}'",
         "",
         f"describe {coffee_string(name)}, ->",
     ]
+    # `state` carries mutable emit state: is the first test still pending (it vs
+    # xit), and was the previous line a `describe ... ->` opener (no blank after).
+    state = {"first_test": True, "after_open": True}
 
     # A renderer may declare shared setup lines (e.g. `bob = new Bob()`) that go
-    # inside the `describe` block, before the tests.
+    # inside the `describe` block, before the tests. They keep `after_open` set,
+    # so the first test that follows is not preceded by a blank line.
     for setup_line in getattr(renderer, "SETUP_LINES", []):
         lines.append(f"  {setup_line}")
 
-    # A renderer may override test names via an optional `describe(case)` hook;
-    # otherwise the canonical description is used verbatim.
-    describe_case = getattr(renderer, "describe", lambda case: case["description"])
-
-    for index, case in enumerate(cases):
-        keyword = "it" if index == 0 else "xit"  # only the first test runs by default
-        if index > 0:
-            lines.append("")  # blank line between successive tests
-        lines.append(f"  {keyword} {coffee_string(describe_case(case))}, ->")
+    def emit_test(case, depth):
+        if not state["after_open"]:
+            lines.append("")  # blank line separating successive test blocks
+        keyword = "it" if state["first_test"] else "xit"
+        state["first_test"] = False
+        state["after_open"] = False
+        indent = "  " * depth
+        lines.append(f"{indent}{keyword} {coffee_string(describe_case(case))}, ->")
+        body_indent = indent + "  "
         for body_line in renderer.render_body(case):
-            lines.append(f"    {body_line}")
+            lines.append(f"{body_indent}{body_line}" if body_line else "")
+
+    if grouped:
+        for group, group_cases_list in group_cases(cases).items():
+            if group is not None:
+                if not state["after_open"]:
+                    lines.append("")  # blank line before a new group's describe
+                lines.append(f"  describe {coffee_string(group)}, ->")
+                state["after_open"] = True
+            depth = 2 if group is not None else 1
+            for case in group_cases_list:
+                emit_test(case, depth)
+    else:
+        for case in cases:
+            emit_test(case, depth=1)
 
     return "\n".join(lines) + "\n"
 
