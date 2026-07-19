@@ -124,6 +124,11 @@ def render_spec(name, slug, cases, renderer):
         f"describe {coffee_string(name)}, ->",
     ]
 
+    # A renderer may declare shared setup lines (e.g. `bob = new Bob()`) that go
+    # inside the `describe` block, before the tests.
+    for setup_line in getattr(renderer, "SETUP_LINES", []):
+        lines.append(f"  {setup_line}")
+
     # A renderer may override test names via an optional `describe(case)` hook;
     # otherwise the canonical description is used verbatim.
     describe_case = getattr(renderer, "describe", lambda case: case["description"])

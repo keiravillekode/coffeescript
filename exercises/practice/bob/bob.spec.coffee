@@ -51,7 +51,7 @@ describe 'Bob', ->
     expect(result).toEqual 'Sure.'
 
   xit 'shouting with special characters', ->
-    result = bob.hey 'ZOMG THE %^*@ #$(*^ ZOMBIES ARE COMING!!11!!1!'
+    result = bob.hey 'ZOMG THE %^*@#$(*^ ZOMBIES ARE COMING!!11!!1!'
     expect(result).toEqual 'Whoa, chill out!'
 
   xit 'shouting with no exclamation mark', ->
@@ -82,10 +82,6 @@ describe 'Bob', ->
     result = bob.hey '\t\t\t\t\t\t\t\t\t\t'
     expect(result).toEqual 'Fine. Be that way!'
 
-  xit 'multiple line question', ->
-    result = bob.hey "\nDoes this cryogenic chamber make\n me look fat?"
-    expect(result).toEqual 'Sure.'
-
   xit 'starting with whitespace', ->
     result = bob.hey '         hmmmmmmm...'
     expect(result).toEqual 'Whatever.'
@@ -95,9 +91,13 @@ describe 'Bob', ->
     expect(result).toEqual 'Sure.'
 
   xit 'other whitespace', ->
-    result = bob.hey "\n\r \t"
+    result = bob.hey '\n\r \t'
     expect(result).toEqual 'Fine. Be that way!'
 
   xit 'non-question ending with whitespace', ->
     result = bob.hey 'This is a statement ending with whitespace      '
     expect(result).toEqual 'Whatever.'
+
+  xit 'multiple line question', ->
+    result = bob.hey '\nDoes this cryogenic chamber make\n me look fat?'
+    expect(result).toEqual 'Sure.'
