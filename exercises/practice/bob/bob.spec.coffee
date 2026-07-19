@@ -79,7 +79,7 @@ describe 'Bob', ->
     expect(result).toEqual 'Fine. Be that way!'
 
   xit 'alternate silence', ->
-    result = bob.hey '\t\t\t\t\t\t\t\t\t\t'
+    result = bob.hey "\t\t\t\t\t\t\t\t\t\t"
     expect(result).toEqual 'Fine. Be that way!'
 
   xit 'starting with whitespace', ->
@@ -91,7 +91,7 @@ describe 'Bob', ->
     expect(result).toEqual 'Sure.'
 
   xit 'other whitespace', ->
-    result = bob.hey '\n\r \t'
+    result = bob.hey "\n\r \t"
     expect(result).toEqual 'Fine. Be that way!'
 
   xit 'non-question ending with whitespace', ->
@@ -99,5 +99,5 @@ describe 'Bob', ->
     expect(result).toEqual 'Whatever.'
 
   xit 'multiple line question', ->
-    result = bob.hey '\nDoes this cryogenic chamber make\n me look fat?'
+    result = bob.hey "\nDoes this cryogenic chamber make\n me look fat?"
     expect(result).toEqual 'Sure.'
